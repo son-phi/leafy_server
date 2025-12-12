@@ -85,3 +85,40 @@ exports.onUserPlantDeleted = functions.firestore
         }
         return null;
     });
+
+// --- HÀM 3: MỚI (FCM) ---
+exports.sendTaskNotification = functions.firestore
+    .document("gardens/{gardenId}/tasks/{taskId}")
+    .onCreate(async (snap, context) => {
+        const taskData = snap.data();
+        const gardenId = taskData.gardenId;
+
+        if (!gardenId) {
+            console.log("Task cá nhân. Không gửi FCM.");
+            return null;
+        }
+
+        const payload = {
+            notification: {
+                title: "🌱 Nhiệm vụ mới trong Vườn Gia Đình!",
+                body: `Nhiệm vụ "${taskData.type || "chăm sóc"}" vừa được thêm vào vườn.`,
+                sound: "default"
+            },
+            data: {
+                taskId: context.params.taskId,
+                screen: "TasksFragment",
+                click_action: "FLUTTER_NOTIFICATION_CLICK"
+            }
+        };
+
+        const topicName = `garden_${gardenId}`;
+
+        try {
+            const response = await admin.messaging().sendToTopic(topicName, payload);
+            console.log(`FCM SUCCESS: Gửi thông báo cho topic: ${topicName}`, response);
+            return response;
+        } catch (error) {
+            console.error("FCM ERROR: Lỗi khi gửi thông báo:", error);
+            return null;
+        }
+    });
